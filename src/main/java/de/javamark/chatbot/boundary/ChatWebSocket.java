@@ -2,6 +2,8 @@ package de.javamark.chatbot.boundary;
 
 import de.javamark.chatbot.control.ChatBotAiService;
 import de.javamark.chatbot.entity.ChatMessage;
+import dev.langchain4j.guardrail.InputGuardrailException;
+import dev.langchain4j.guardrail.OutputGuardrailException;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -88,7 +90,15 @@ public class ChatWebSocket {
                     LOG.warnf("LLM error for session %s: %s", connection.id(), error.getMessage());
                     sample.stop(llmResponseTimer);
                     streaming.set(false);
-                    return Multi.createFrom().item(errorFrame("An error occurred while processing your request."));
+                    String errorMsg;
+                    if (error instanceof InputGuardrailException) {
+                        errorMsg = "Your message was blocked by our safety filter.";
+                    } else if (error instanceof OutputGuardrailException) {
+                        errorMsg = "The response was blocked by our safety filter.";
+                    } else {
+                        errorMsg = "An error occurred while processing your request.";
+                    }
+                    return Multi.createFrom().item(errorFrame(errorMsg));
                 });
     }
 
